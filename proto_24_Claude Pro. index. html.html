@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Virtual CCUS: CO₂ menjadi Beton</title>
+<!-- proto 24 = proto 23 + perbaikan teks substitusi rumus 6b (4,45) dan teks langkah Plan. Spesifikasi: dokumen "Spesifikasi SDD — Lab Virtual CCUS". -->
+<meta name="description" content="Lab virtual CCUS untuk SMA dan universitas: CO₂ dari kebakaran hutan, limbah kopi, dan knalpot mobil ditangkap, ditekan, lalu dijadikan beton atau disimpan di bawah tanah.">
+<style>
+/*
+VOICE: lab sekolah yang tenang dan jelas; angka diutamakan, dekorasi secukupnya.
+IDEA: papan skema proses di ruang kontrol pabrik: satu jalur pipa dari sumber sampai beton/bawah tanah.
+PICTURE: diorama 3D (three.js) potongan tanah; titik CO₂ bercahaya mengalir, cabang tepat sesuai η dan α.
+COLOUR and TYPE: tema malam milik prototipe guru (biru gelap, cyan, oranye, kuning, ungu); system-ui.
+LAYOUT: skema + ringkasan di kiri, panel masukan di kanan; di bawahnya hasil rumus, SDD, mode inkuiri.
+*/
+:root{color-scheme:dark;--bg:#0a1220;--pn:#111d36;--ln:#223a63;--tx:#dbe6ff;--mu:#8ba0c8;--cy:#22d3ee;--gr:#34d399;--or:#fb923c;--pu:#a78bfa;--ye:#facc15;--rd:#f87171;--in:#0b1630}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1{font-size:18px;margin:0}h1 small{display:block;color:var(--mu);font-weight:400;font-size:13px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select{background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit;min-height:36px}
+button:hover{border-color:var(--cy)}button.on{background:#0e3a4a;border-color:var(--cy)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:12px;padding:12px 16px;align-items:start}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px}
+.wide{margin:0 16px 12px}
+.view{position:relative;width:100%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#0b1630;touch-action:none}
+.view>canvas{display:block;width:100%;height:100%}
+.l2d{position:absolute;inset:0;pointer-events:none}
+.v3msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mu)}
+.camb{position:absolute;right:8px;top:8px;z-index:3;background:rgba(17,29,54,.85)}
+.hint3{position:absolute;left:10px;bottom:10px;z-index:3;font-size:12px;color:#cbd5e1;text-shadow:0 1px 3px #000;pointer-events:none}
+.lbl{font:600 12px/1.3 system-ui,sans-serif;padding:3px 9px;border-radius:10px;background:rgba(8,14,28,.82);border:1px solid #22d3ee;color:#dbe6ff;white-space:nowrap}
+.lbl.or{border-color:#fb923c;color:#fdba74}.lbl.gr{border-color:#34d399;color:#6ee7b7}.lbl.ye{border-color:#facc15;color:#fde68a}
+.lbl.pu{border-color:#a78bfa;color:#ddd6fe}.lbl.pu.bad{border-color:#f87171;color:#fca5a5}.lbl.cy{color:#bfe3f0}
+.lbl.src{border-color:#e0a070;color:#f5c9a0}.lbl.mut{border:0;background:none;color:#cbd5e1;font-weight:500;text-shadow:0 1px 3px #000}
+.lbl.tick{border:0;background:none;padding:0;color:#e5e7eb;font-weight:500;font-size:11px;text-shadow:0 1px 3px #000}
+.lbl.pill{font-weight:700;font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 4px 0;color:var(--mu);font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+h3{margin:0 0 8px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+h4{margin:14px 0 6px;font-size:14px;color:var(--cy)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-top:10px}
+.st{background:var(--in);border:1px solid var(--ln);border-radius:8px;padding:6px 9px}
+.st span{display:block;color:var(--mu);font-size:12px}.st b{font-size:16px;white-space:nowrap}
+.st.hot{border-color:var(--or)}.st.hot b{color:var(--or)}
+.side select{width:100%}
+.ctl{margin:8px 0 10px}
+.lab{display:flex;justify-content:space-between;gap:8px}.lab i{color:var(--cy);font-style:italic}.u{color:var(--mu);white-space:nowrap}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--cy)}
+input[type=text],input[type=number]{background:var(--in);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:5px 7px;font:inherit;width:100%}
+input.bad{border-color:var(--rd)}
+.hint{margin:2px 0 0;color:var(--mu);font-size:12px}
+.err{margin:2px 0 0;font-size:12px;color:var(--rd)}.err.warn{color:var(--ye)}.err:empty{display:none}
+.tagx{font-size:11px;border:1px solid var(--ye);color:var(--ye);border-radius:8px;padding:0 6px;font-style:normal}
+.flag{font-size:12px;color:var(--ye);margin:4px 0 0}
+.note{color:var(--mu);font-size:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--ln);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mu);font-weight:500}
+td.num{text-align:right;white-space:nowrap;color:var(--tx);font-weight:600}
+code,.f{background:var(--in);padding:1px 5px;border-radius:4px;color:var(--cy);font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.sub{display:block;color:var(--mu);font-family:ui-monospace,Consolas,monospace;font-size:12px;margin-top:3px}
+.eq{background:var(--in);border-left:3px solid var(--cy);padding:6px 10px;margin:6px 0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid}
+.pass{color:var(--gr)}.fail{color:var(--rd)}.wait{color:var(--ye)}
+.bar{height:8px;background:var(--in);border-radius:4px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--gr)}
+textarea{width:100%;background:var(--in);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:6px;font:12px ui-monospace,Consolas,monospace}
+body:not(.uni) .uni{display:none}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+@media(max-width:600px){.view{aspect-ratio:4/4.2}.lbl.or,.lbl.gr,.lbl.cy,.lbl.ye:not(.keep),.lbl.mut,.lbl.src{display:none}.lbl{font-size:10px;padding:2px 6px}.hint3{display:none}#der tr:first-child{display:none}#der tr{display:grid;grid-template-columns:2.4em minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--ln)}#der td{border:0;padding:2px 6px}#der td:nth-child(n+3){grid-column:2}#der td.num{text-align:left}.row{grid-template-columns:minmax(0,1fr) 90px}.wide{margin:0 12px 10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+a{color:var(--cy)}
+.wrap{max-width:1320px;margin:0 auto}
+.topnav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:8px max(3vw,14px);background:rgba(10,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.brand{display:flex;align-items:center;gap:8px;color:var(--tx);font-weight:700;text-decoration:none;font-size:16px;flex:none}
+.links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.links::-webkit-scrollbar{display:none}
+.links a{flex:none;color:var(--mu);text-decoration:none;padding:10px 12px;border-radius:8px;font-size:15px}
+.links a:hover,.links a.act{color:var(--tx);background:var(--pn)}
+.hero{padding:clamp(28px,5vw,72px) max(3vw,14px);background:radial-gradient(1200px 500px at 80% 0%,#1c2c55 0,transparent 60%),var(--bg);border-bottom:1px solid var(--ln)}
+.herogrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:6px 0 14px;text-wrap:balance}
+.kicker{margin:0;color:var(--cy);font-size:14px;font-weight:600}
+.lead{font-size:16px;line-height:1.6;color:#c5d3f0;max-width:68ch;margin:0 0 6px}
+.cta{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:10px;background:var(--cy);color:#06222e;font-weight:700;text-decoration:none}
+.cta.ghost{background:none;color:var(--tx);border:1px solid var(--ln)}.cta:hover{filter:brightness(1.08)}
+.hero .btns{margin-top:18px}
+.heroart{width:100%;height:auto;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.band{padding:clamp(28px,4vw,56px) max(3vw,14px)}.band.alt{background:#0d1628;border-block:1px solid var(--ln)}
+.sechead{margin-bottom:16px}.sechead h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 8px}
+.sechead.row2{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+.sub3{font-size:18px;margin:24px 0 10px;color:var(--tx);text-transform:none;letter-spacing:0}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.scard{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.scard h4{margin:0;font-size:17px}.scard p{margin:0 0 6px;color:#c5d3f0;flex:1}.scard button{align-self:flex-start;min-height:40px}
+.scard .dot{width:14px;height:14px;border-radius:50%}
+.flowsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fs{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:14px}.fs b{font-size:17px}.fs p{margin:6px 0 0;color:#c5d3f0}
+.factbox{margin-top:16px;background:linear-gradient(135deg,#1e1640,#111d36);border:1px solid #4c3d8f;border-radius:12px;padding:16px 18px}
+.factbox h4{margin:0 0 6px;font-size:17px;color:#ddd6fe}.factbox p{margin:0;color:#d6ddf2;max-width:90ch}
+.band .main{padding:0}
+.foot{padding:28px max(3vw,14px);border-top:1px solid var(--ln);background:#080f1c}.foot p{margin:4px 0}
+@media(max-width:900px){.herogrid{grid-template-columns:minmax(0,1fr)}.cards3{grid-template-columns:minmax(0,1fr)}.flowsteps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.flowsteps{grid-template-columns:minmax(0,1fr)}.brand span{display:none}.topnav{gap:8px}.links a{padding:10px 8px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.heroart .flow{display:none}}
+</style>
+</head>
+<body>
+<nav class="topnav" aria-label="Navigasi utama">
+  <a class="brand" href="#beranda"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#22d3ee" stroke-width="2"/><circle cx="8" cy="12" r="2.4" fill="#fb923c"/><circle cx="16" cy="12" r="2.4" fill="#fb923c"/><circle cx="12" cy="12" r="3" fill="#dbe6ff"/></svg>Lab CCUS</a>
+  <div class="links" id="navlinks"><a href="#materi">Materi</a><a href="#lab">Lab Virtual</a><a href="#hasil">Rumus &amp; Hasil</a><a href="#sdd">Proses SDD</a><a href="#inkuiri">Inkuiri</a></div>
+</nav>
+
+<header id="beranda" class="hero">
+  <div class="wrap herogrid">
+    <div>
+      <p class="kicker">Materi ajar CCUS · SMA dan Universitas</p>
+      <h1>Dari asap menjadi beton</h1>
+      <p class="lead">Ikuti perjalanan CO₂ dari kebakaran hutan, limbah kopi, dan knalpot mobil: ditangkap, ditekan, lalu dikunci di dalam beton atau disimpan jauh di bawah tanah. Ubah angkanya sendiri dan lihat apa yang terjadi.</p>
+      <div class="btns"><a class="cta" href="#lab">Mulai lab virtual</a><a class="cta ghost" href="#materi">Pelajari materinya</a></div>
+    </div>
+    <svg class="heroart" viewBox="0 0 520 360" role="img" aria-label="Ilustrasi: CO₂ dari sumber ditangkap menara, lalu menuju pabrik beton dan lapisan batuan di bawah tanah">
+      <defs><linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16244a"/><stop offset="1" stop-color="#3b3a5a"/></linearGradient>
+      <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d6650"/><stop offset=".45" stop-color="#9a8462"/><stop offset=".62" stop-color="#555a63"/><stop offset=".7" stop-color="#7c3aed"/><stop offset=".76" stop-color="#4b4f58"/><stop offset="1" stop-color="#2f323a"/></linearGradient>
+      <path id="hp" d="M70 150 C 110 110, 140 100, 170 100 L 175 190 L 330 190 L 330 300 L 470 300"/></defs>
+      <rect width="520" height="190" rx="14" fill="url(#hs)"/>
+      <rect y="186" width="520" height="174" rx="14" fill="url(#hg)"/><rect y="182" width="520" height="10" fill="#4a6a2f"/>
+      <g fill="#0f0c0a"><path d="M40 186 l16 -60 l16 60z"/><path d="M70 186 l14 -50 l14 50z"/><path d="M22 186 l12 -40 l12 40z"/></g>
+      <g fill="#fb923c" opacity=".9"><ellipse cx="56" cy="170" rx="14" ry="22"/><ellipse cx="84" cy="175" rx="10" ry="16"/></g><ellipse cx="60" cy="172" rx="6" ry="12" fill="#fde68a"/>
+      <rect x="160" y="70" width="34" height="116" rx="10" fill="#a9b6c4"/><rect x="160" y="140" width="34" height="18" fill="#34d399" opacity=".7"/><rect x="171" y="46" width="12" height="26" fill="#4a5666"/>
+      <rect x="290" y="120" width="70" height="66" rx="4" fill="#d6d3cc"/><rect x="370" y="96" width="26" height="90" rx="10" fill="#e5e7eb"/><rect x="402" y="96" width="26" height="90" rx="10" fill="#e5e7eb"/>
+      <g fill="#b8bcc2"><rect x="440" y="168" width="22" height="12"/><rect x="464" y="168" width="22" height="12"/><rect x="452" y="155" width="22" height="12"/></g>
+      <path d="M194 176 H330 M330 176 V300" stroke="#8f9cab" stroke-width="6" fill="none"/><path d="M330 300 H480" stroke="#a78bfa" stroke-width="4" fill="none" stroke-dasharray="2 6" stroke-linecap="round"/>
+      <path d="M177 46 C 175 20, 200 10, 215 0" stroke="#fb923c" stroke-width="3" fill="none" stroke-dasharray="2 7" stroke-linecap="round" opacity=".8"/>
+      <g class="flow"><circle r="5" fill="#7dd3fc"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#hp"/></animateMotion></circle>
+      <circle r="5" fill="#34d399"><animateMotion dur="5s" begin="1.6s" repeatCount="indefinite"><mpath href="#hp"/></animateMotion></circle>
+      <circle r="5" fill="#a78bfa"><animateMotion dur="5s" begin="3.2s" repeatCount="indefinite"><mpath href="#hp"/></animateMotion></circle></g>
+      <text x="16" y="212" fill="#f5e6d3" font-size="13">sumber</text><text x="150" y="212" fill="#f5e6d3" font-size="13">tangkap</text><text x="284" y="212" fill="#f5e6d3" font-size="13">beton</text><text x="350" y="290" fill="#ede9fe" font-size="13">simpan · superkritis</text>
+    </svg>
+  </div>
+</header>
+
+<section id="materi" class="band">
+  <div class="wrap">
+    <div class="sechead"><h2>Apa itu CCUS?</h2>
+      <p class="lead">CCUS (<i>Carbon Capture, Utilization and Storage</i>) adalah rangkaian teknologi untuk menangkap CO₂ di sumbernya sebelum lepas ke udara, lalu memanfaatkannya menjadi produk berguna atau menyimpannya secara permanen di bawah tanah.</p></div>
+    <h3 class="sub3">Tiga sumber CO₂ di lab ini</h3>
+    <div class="cards3">
+      <article class="scard"><span class="dot" style="background:#fb923c"></span><h4>Kebakaran hutan</h4><p>Bahan organik terbakar dan melepaskan CO₂ bersama asap panas. CO₂-nya sangat encer dan tersebar luas, sehingga paling sulit ditangkap. Hood besar di lab adalah model konseptual.</p><button data-src="hutan">Lihat di lab</button></article>
+      <article class="scard"><span class="dot" style="background:#a0703f"></span><h4>Limbah kopi (dekomposisi)</h4><p>Ampas kopi diurai mikroba dan perlahan melepaskan CO₂. Bila diurai di komposter tertutup, gasnya bisa dialirkan lewat pipa ventilasi ke unit penangkap.</p><button data-src="kopi">Lihat di lab</button></article>
+      <article class="scard"><span class="dot" style="background:#b4232c"></span><h4>Knalpot mobil</h4><p>Pembakaran bensin menghasilkan gas buang panas dengan CO₂ yang cukup pekat. Satu mobil sumbernya kecil, tetapi jumlah mobil sangat banyak.</p><button data-src="mobil">Lihat di lab</button></article>
+    </div>
+    <h3 class="sub3">Perjalanan CO₂</h3>
+    <div class="flowsteps">
+      <div class="fs"><b style="color:#34d399">Tangkap</b><p>Gas dialirkan ke unit penangkap (absorber). CO₂ terikat oleh pelarut dengan efisiensi η; sisanya, (1 − η), lepas ke udara.</p></div>
+      <div class="fs"><b style="color:#22d3ee">Tekan</b><p>Kompresor menaikkan tekanan CO₂ dari P₁ ke P₂ supaya mudah dialirkan dan disimpan. Langkah ini membutuhkan energi listrik.</p></div>
+      <div class="fs"><b style="color:#facc15">Manfaatkan</b><p>Sebagian CO₂ (α) bereaksi dengan kalsium oksida di dalam beton: CaO + CO₂ → CaCO₃. CO₂ terkunci menjadi batu kapur.</p></div>
+      <div class="fs"><b style="color:#a78bfa">Simpan</b><p>Sisanya diinjeksikan ke batuan berpori di bawah lapisan penyegel (caprock), cukup dalam agar CO₂ berwujud superkritis.</p></div>
+    </div>
+    <div class="factbox"><h4>Mengapa harus superkritis?</h4><p>CO₂ menjadi superkritis bila suhunya di atas 304,13 K (sekitar 31 °C) <b>dan</b> tekanannya di atas 7,377 MPa. Dalam wujud ini CO₂ sepadat cairan sehingga hemat ruang, tetapi tetap mudah mengalir ke pori batuan. Makin dalam, tekanan naik karena berat kolom air dan suhu naik karena panas bumi. Jadi ada kedalaman minimal <i>h</i><sub>min</sub>. Temukan nilainya di lab!</p></div>
+  </div>
+</section>
+
+<section id="lab" class="band alt">
+  <div class="wrap">
+    <div class="sechead row2"><div><h2>Lab virtual</h2><p class="lead">Pilih sumber dan ubah angka di panel kanan. Seluruh rantai dihitung ulang seketika.</p></div>
+      <div class="btns">
+        <span class="seg" role="group" aria-label="Tingkat"><button id="bSma" class="on">SMA</button><button id="bUni">Universitas</button></span>
+        <button id="bSdd" class="on">Mode SDD: ON</button>
+        <button id="bRun">⏸ Jeda</button>
+        <button id="bReset">↺ Reset semua</button>
+      </div></div>
+    <div class="main">
+      <div class="card" style="padding:8px">
+        <div id="view" class="view" aria-label="Diorama 3D alur CO₂ dari sumber sampai beton dan penyimpanan bawah tanah"><div id="v3msg" class="v3msg">Memuat tampilan 3D…</div><button id="bCam" class="camb">↺ Sudut kamera</button><span class="hint3">Seret untuk memutar · gulir atau cubit untuk zoom</span></div>
+        <div class="legend">
+          <span><i style="background:#7dd3fc"></i>Gas dari sumber</span>
+          <span><i style="background:#34d399"></i>CO₂ tertangkap</span>
+          <span><i style="background:#fb923c"></i>CO₂ lepas ke udara</span>
+          <span><i style="background:#facc15"></i>CO₂ ke beton</span>
+          <span><i style="background:#a78bfa"></i>CO₂ disimpan</span>
+        </div>
+        <p class="note" style="margin:4px 4px 0">Titik bercahaya hanya ilustrasi arah aliran. Perbandingan cabangnya tepat mengikuti η (penangkapan) dan α (porsi ke beton).</p>
+        <div class="stats" id="stats"></div>
+      </div>
+      <aside class="card side" id="side"></aside>
+    </div>
+  </div>
+</section>
+
+<section id="hasil" class="band">
+  <div class="wrap">
+    <div class="sechead"><h2>Rumus &amp; hasil</h2><p class="lead">Semua hasil dihitung otomatis dari masukan dan konstanta. Di mode Universitas, setiap rumus ditampilkan beserta angka yang dimasukkan.</p></div>
+    <div class="card">
+      <h3>Hasil turunan (hanya dibaca)</h3>
+      <div class="scroll"><table id="der"></table></div>
+      <p class="note">* Aturan wujud sementara (bagian 5 PDF belum tersedia): superkritis bila P ≥ P_c dan T ≥ T_c; cair bila P ≥ P_c dan T &lt; T_c; selain itu gas. <span class="tagx">tambahan</span> = di luar PDF, usulan untuk tahap beton, perlu dicek.</p>
+      <div class="two" style="margin-top:8px">
+        <div><h3>Konstanta (tidak boleh diubah) 🔒</h3><div class="scroll"><table id="cst"></table></div></div>
+        <div><h3>Jenis variabel</h3><div class="scroll"><table>
+          <tr><th>Jenis</th><th>Artinya</th><th>Boleh diubah?</th></tr>
+          <tr><td>Masukan bebas</td><td>Diatur lewat slider atau kolom isian (panel lab)</td><td class="pass">Ya</td></tr>
+          <tr><td>Konstanta</td><td>Angka tetap</td><td class="fail">Tidak</td></tr>
+          <tr><td>Turunan</td><td>Hasil hitungan dari masukan dan konstanta</td><td class="wait">Tidak (hanya dibaca)</td></tr>
+        </table></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sdd" class="band alt">
+  <div class="wrap">
+    <div class="sechead"><h2>Proses SDD</h2><p class="lead">Spec-Driven Development: tulis spesifikasi dulu, rencanakan, pecah jadi tugas, bangun, lalu uji. Pilih langkahnya; kotak di tampilan 3D ikut berubah.</p></div>
+    <div class="card"><div class="steps" id="steps"></div><div id="sddBody"></div></div>
+  </div>
+</section>
+
+<section id="inkuiri" class="band">
+  <div class="wrap">
+    <div class="sechead"><h2>Mode inkuiri</h2><p class="lead">Sekarang giliranmu menulis spesifikasi. Pilih metrik, tulis kriteria dan prediksimu, lalu uji dengan pengaturan lab saat ini. Setiap percobaan tercatat di log.</p></div>
+    <div class="card">
+      <div class="steps">
+        <label class="note">Metrik <select id="spM"></select></label>
+        <select id="spO" aria-label="Operator"><option>≤</option><option>≥</option></select>
+        <input id="spT" type="text" inputmode="decimal" value="100" style="width:100px" aria-label="Target"> <span id="spU" class="note"></span>
+        <label class="note">Prediksi <input id="spP" type="text" inputmode="decimal" style="width:100px"></label>
+        <button id="spGo">▶ Uji spesifikasi</button><button id="spCopy">Salin log CSV</button>
+      </div>
+      <p class="note" id="spSt"></p>
+      <div class="scroll"><table id="spTbl"></table></div>
+      <textarea id="spCsv" rows="3" readonly style="margin-top:6px" aria-label="Log CSV"></textarea>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>Lab Virtual CCUS: dari CO₂ menjadi Beton</b> · materi ajar berbasis SDD (Spec-Driven Development).</p>
+    <p class="note">Rumus utama mengikuti dokumen “Variabel yang Dapat Diubah pada Visualisasi CCUS Berbasis SDD”. Nilai awal tiap sumber adalah contoh ilustratif dan perlu dicek dengan data penelitian. Tampilan 3D memakai three.js dan membutuhkan koneksi internet.</p>
+    <p class="note"><a href="#beranda">Kembali ke atas ↑</a></p>
+  </div>
+</footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+/* ===== Konstanta (PDF bagian 3) + tambahan untuk beton ===== */
+const K={R:8.314,g:9.81,M:0.04401,Tc:304.13,Pc:7.377e6,gamma:1.29,MCaO:0.05608,MCaCO3:0.10009,NA:6.022e23};
+const CST=[['Tetapan gas','R','8,314 J/(mol·K)'],['Percepatan gravitasi','g','9,81 m/s²'],['Massa molar CO₂','M','0,04401 kg/mol'],['Suhu kritis CO₂','T_c','304,13 K'],['Tekanan kritis CO₂','P_c','7,377 × 10⁶ Pa'],['Rasio kapasitas kalor CO₂','γ','1,29'],['Massa molar CaO <span class="tagx">tambahan</span>','M_CaO','0,05608 kg/mol'],['Massa molar CaCO₃ <span class="tagx">tambahan</span>','M_CaCO₃','0,10009 kg/mol']];
+
+/* ===== Sumber (nilai contoh, perlu dicek) ===== */
+const SRC={
+ hutan:{name:'Kebakaran hutan',note:'Sumber area: asap panas dan sangat encer. Hood besar di sini adalah model konseptual; di dunia nyata asap kebakaran hampir tidak mungkin ditangkap.',d:{m:1000,y:0.005,T:400,P1:101325}},
+ kopi:{name:'Limbah kopi (dekomposisi)',note:'Ampas kopi membusuk (terurai) di komposter tertutup. CO₂ keluar perlahan, gasnya hangat (±50–60 °C), dan dialirkan lewat pipa ventilasi.',d:{m:100,y:0.03,T:330,P1:101325}},
+ mobil:{name:'Knalpot mobil',note:'Sumber titik: gas buang panas dengan CO₂ cukup pekat (±13%).',d:{m:50,y:0.13,T:420,P1:101325}}
+};
+const COMMON={eta:0.9,P2:1e7,etak:0.75,alpha:0.4,u:20,h:1000,T0:300,G:0.03,rhof:1030};
+
+/* ===== Masukan bebas (PDF bagian 2) — rule = "syarat nilai" ===== */
+const pc=v=>(v*100).toLocaleString('id-ID',{maximumFractionDigits:1})+' %';
+const INPUTS=[
+ {k:'m',g:'src',name:'Massa CO₂',sym:'m',unit:'kg',min:1,max:5000,step:1,rule:v=>v>0,rt:'lebih dari 0'},
+ {k:'y',g:'src',name:'Persentase CO₂ dalam gas',sym:'y',unit:'tanpa satuan',min:0,max:1,step:0.001,rule:v=>v>=0&&v<=1,rt:'0 sampai 1',hint:pc},
+ {k:'T',g:'src',name:'Suhu gas',sym:'T',unit:'K',min:250,max:1000,step:1,rule:v=>v>0,rt:'lebih dari 0',hint:v=>fmt(v-273.15)+' °C'},
+ {k:'P1',g:'src',name:'Tekanan awal',sym:'P₁',unit:'Pa',min:50000,max:500000,step:1000,rule:v=>v>0,rt:'lebih dari 0',hint:v=>fmt(v/1e5)+' bar'},
+ {k:'eta',g:'cap',name:'Efisiensi penangkapan',sym:'η',unit:'tanpa satuan',min:0,max:1,step:0.01,rule:v=>v>=0&&v<=1,rt:'0 sampai 1',hint:pc},
+ {k:'P2',g:'cmp',name:'Tekanan setelah ditekan',sym:'P₂',unit:'Pa',min:200000,max:20000000,step:100000,rule:v=>v>0,rt:'lebih besar dari P₁',hint:v=>fmt(v/1e6)+' MPa = '+fmt(v/1e5)+' bar'},
+ {k:'etak',g:'cmp',name:'Efisiensi kompresor',sym:'η_k',unit:'tanpa satuan',min:0.05,max:1,step:0.01,rule:v=>v>0&&v<=1,rt:'lebih dari 0 sampai 1',hint:pc},
+ {k:'alpha',g:'use',name:'Porsi ke beton',sym:'α',unit:'tanpa satuan',min:0,max:1,step:0.01,rule:v=>v>=0&&v<=1,rt:'0 sampai 1',x:1,hint:v=>pc(v)+' ke beton, '+pc(1-v)+' disimpan'},
+ {k:'u',g:'use',name:'Serapan CO₂ per m³ beton',sym:'u',unit:'kg/m³',min:1,max:100,step:1,rule:v=>v>0,rt:'lebih dari 0',x:1},
+ {k:'h',g:'sto',name:'Kedalaman penyimpanan',sym:'h',unit:'m',min:0,max:4000,step:10,rule:v=>v>=0,rt:'0 atau lebih',hint:v=>fmt(v/1000)+' km'},
+ {k:'T0',g:'sto',name:'Suhu permukaan tanah',sym:'T₀',unit:'K',min:270,max:320,step:0.5,rule:v=>v>0,rt:'lebih dari 0',hint:v=>fmt(v-273.15)+' °C'},
+ {k:'G',g:'sto',name:'Landaian suhu bumi',sym:'Γ',unit:'K/m',min:0,max:0.06,step:0.001,rule:v=>v>=0,rt:'0 atau lebih',hint:v=>fmt(v*1000)+' °C per km'},
+ {k:'rhof',g:'sto',name:'Massa jenis air tanah',sym:'ρ_f',unit:'kg/m³',min:1000,max:1200,step:1,rule:v=>v>0,rt:'lebih dari 0',hint:()=>'bawaan 1030; boleh diganti bila ada data'}
+];
+const GRP=[['src','Sumber gas'],['cap','Penangkapan'],['cmp','Kompresi'],['use','Pemanfaatan: beton'],['sto','Penyimpanan bawah tanah']];
+const S={src:'hutan',wm:'iso',sdd:true,run:true,step:0,in:{},err:{},o:null,dmax:2000};
+const APP={S,gen:0};
+
+/* ===== Format angka (gaya Indonesia) ===== */
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function fmt(v){
+ if(v===Infinity)return '∞';if(typeof v!=='number'||!isFinite(v))return '—';
+ const a=Math.abs(v);
+ if(a!==0&&(a>=1e7||a<1e-3)){const e=Math.floor(Math.log10(a));return (v/10**e).toLocaleString('id-ID',{maximumFractionDigits:2})+' × 10'+String(e).split('').map(c=>SUP[c]).join('');}
+ if(a>=100)return v.toLocaleString('id-ID',{maximumFractionDigits:0});
+ if(a>=1)return v.toLocaleString('id-ID',{maximumFractionDigits:2});
+ return v.toLocaleString('id-ID',{maximumSignificantDigits:3});
+}
+const parse=s=>{s=String(s).trim().replace(/\s/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return s===''?NaN:Number(s);};
+
+/* ===== Model (PDF bagian 4) ===== */
+function phase(P,T){if(P>=K.Pc&&T>=K.Tc)return 'superkritis';if(P>=K.Pc)return 'cair';return 'gas';}
+function calc(I=S.in){
+ const o={},R=K.R,M=K.M;
+ o.mt=I.eta*I.m;o.ml=(1-I.eta)*I.m;                       //1
+ o.n=o.mt/M;                                              //2
+ o.V=o.n*R*I.T/I.P1;                                      //3
+ o.rho=I.P1*M/(R*I.T);                                    //4
+ o.Pco2=I.y*I.P1;                                         //5
+ const r=I.P2/I.P1;o.okP=r>1;
+ o.Wiso=o.okP?o.n*R*I.T*Math.log(r):NaN;                  //6
+ const g=K.gamma;o.Wadi=o.okP?g/(g-1)*o.n*R*I.T*(Math.pow(r,(g-1)/g)-1):NaN; //6b
+ o.W=(document.body.classList.contains('uni')&&S.wm==='adi')?o.Wadi:o.Wiso;
+ o.E=o.W/I.etak;o.kWh=o.E/3.6e6;                          //7
+ o.e=o.mt>0?o.E/(o.mt/1000):NaN;o.ekWh=o.e/3.6e6;         //8
+ o.Ph=I.P1+I.rhof*K.g*I.h;                                //9
+ o.Th=I.T0+I.G*I.h;                                       //10
+ o.phase=phase(o.Ph,o.Th);                                //11
+ o.ha=(K.Pc-I.P1)/(I.rhof*K.g);
+ o.hb=I.G>0?(K.Tc-I.T0)/I.G:(I.T0>=K.Tc?0:Infinity);
+ o.hmin=Math.max(0,o.ha,o.hb);                            //12
+ o.mb=I.alpha*o.mt;o.ms=(1-I.alpha)*o.mt;                 //13 tambahan
+ o.mCaO=o.mb*K.MCaO/M;o.mCaCO3=o.mb*K.MCaCO3/M;           //14 tambahan
+ o.Vb=o.mb/I.u;                                           //15 tambahan
+ return o;
+}
+
+/* ===== Panel masukan ===== */
+function renderSide(){
+ let h='<h3>Masukan bebas</h3>';
+ for(const [g,gt] of GRP){
+  h+=`<h4>${gt}</h4>`;
+  if(g==='src')h+=`<select id="sSrc" aria-label="Sumber CO₂">${Object.entries(SRC).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select><p class="hint" id="srcNote"></p><p class="flag">Nilai awal = contoh ilustratif, perlu dicek dengan data penelitian.</p>`;
+  if(g==='cmp')h+=`<div class="ctl uni"><label class="note">Rumus energi yang dipakai<br><select id="sWm" style="width:100%"><option value="iso">Suhu tetap (rumus 6)</option><option value="adi">Tanpa pertukaran panas (rumus 6b)</option></select></label></div>`;
+  for(const d of INPUTS.filter(d=>d.g===g))h+=`<div class="ctl"><div class="lab"><label for="n_${d.k}">${d.name} <i>${d.sym}</i>${d.x?' <span class="tagx">tambahan</span>':''}</label><span class="u">${d.unit}</span></div>
+   <div class="row"><input type="range" id="r_${d.k}" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${d.name}"><input type="text" inputmode="decimal" id="n_${d.k}"></div>
+   <p class="hint">Syarat: ${d.rt}<span id="h_${d.k}"></span></p><p class="err" id="e_${d.k}"></p></div>`;
+ }
+ h+='<button id="bSrc" style="width:100%">↺ Nilai awal sumber ini</button>';
+ $('side').innerHTML=h;
+ for(const d of INPUTS){
+  $('r_'+d.k).oninput=e=>{clearErr(d.k);setVal(d.k,+e.target.value,'r');};
+  const n=$('n_'+d.k);
+  n.oninput=()=>{const v=parse(n.value);
+   if(isNaN(v)||!d.rule(v)){S.err[d.k]=1;n.classList.add('bad');$('e_'+d.k).className='err';$('e_'+d.k).textContent='Ditolak: nilai harus '+d.rt+'. Nilai lama ('+fmt(S.in[d.k])+') tetap dipakai.';update();}
+   else{clearErr(d.k);setVal(d.k,v,'n');}};
+  n.onblur=()=>{n.value=String(S.in[d.k]).replace('.',',');n.classList.remove('bad');};
+ }
+ $('sSrc').onchange=e=>loadSource(e.target.value,false);
+ $('sWm').onchange=e=>{S.wm=e.target.value;update();};
+ $('bSrc').onclick=()=>loadSource(S.src,false);
+}
+function clearErr(k){delete S.err[k];$('n_'+k).classList.remove('bad');$('e_'+k).textContent='';}
+function setVal(k,v,from){
+ S.in[k]=v;const d=INPUTS.find(x=>x.k===k);
+ if(from!=='r')$('r_'+k).value=v;
+ if(from!=='n')$('n_'+k).value=String(v).replace('.',',');
+ $('h_'+k).textContent=d.hint?' · '+d.hint(v):'';
+ if(k==='P1'||k==='P2'){const e=$('e_P2');if(!S.err.P2){e.className='err warn';e.textContent=S.in.P2>S.in.P1?'':'Peringatan: P₂ harus lebih besar dari P₁ ('+fmt(S.in.P1)+' Pa). Energi kompresi tidak dapat dihitung.';}}
+ update();
+}
+function loadSource(s,all){
+ S.src=s;$('sSrc').value=s;$('srcNote').textContent=SRC[s].note;
+ const v=all?{...COMMON,...SRC[s].d}:SRC[s].d;
+ for(const k in S.err)clearErr(k);
+ for(const k in v)setVal(k,v[k],'');
+ APP.gen++;
+}
+
+/* ===== Ringkasan & tabel hasil ===== */
+function renderStats(o){
+ const I=S.in;
+ const it=[['CO₂ dari sumber',fmt(I.m)+' kg'],['Tertangkap',fmt(o.mt)+' kg'],['Lepas ke udara',fmt(o.ml)+' kg ('+pc(1-I.eta)+')',1],['Energi listrik kompresi',fmt(o.kWh)+' kWh'],['Energi per ton CO₂',fmt(o.ekWh)+' kWh/ton'],['Ke beton',fmt(o.mb)+' kg → '+fmt(o.Vb)+' m³'],['Disimpan di bawah tanah',fmt(o.ms)+' kg'],['Wujud CO₂ di h',o.phase],['h minimal superkritis',fmt(o.hmin)+' m']];
+ $('stats').innerHTML=it.map(i=>`<div class="st${i[2]?' hot':''}"><span>${i[0]}</span><b>${i[1]}</b></div>`).join('');
+}
+const F=v=>fmt(v);
+const DER=[
+ {no:'1',n:'Massa CO₂ tertangkap',f:'m_t = η · m',v:o=>F(o.mt)+' kg',s:(I,o)=>`${F(I.eta)} × ${F(I.m)}`,c:o=>`Sisanya (1 − η)m = ${F(o.ml)} kg lepas ke udara`},
+ {no:'2',n:'Jumlah mol CO₂',f:'n = m_t / M',v:o=>F(o.n)+' mol',s:(I,o)=>`${F(o.mt)} / 0,04401`,c:o=>document.body.classList.contains('uni')?`≈ ${F(o.n*K.NA)} partikel (n · N_A)`:'m dalam kg, M dalam kg/mol'},
+ {no:'3',n:'Volume gas CO₂ di permukaan',f:'V = nRT / P₁',v:o=>F(o.V)+' m³',s:(I,o)=>`${F(o.n)} × 8,314 × ${F(I.T)} / ${F(I.P1)}`,c:()=>'Model gas ideal'},
+ {no:'4',n:'Kerapatan gas di permukaan',f:'ρ = P₁M / (RT)',v:o=>F(o.rho)+' kg/m³',s:I=>`${F(I.P1)} × 0,04401 / (8,314 × ${F(I.T)})`,c:()=>'Model gas ideal'},
+ {no:'5',n:'Tekanan bagian CO₂',f:'P_CO₂ = y · P₁',v:o=>F(o.Pco2)+' Pa',s:I=>`${F(I.y)} × ${F(I.P1)}`,c:()=>'Seberapa "pekat" CO₂ di sumber'},
+ {no:'6',n:'Energi menekan gas (suhu tetap)',f:'W = nRT · ln(P₂/P₁)',v:o=>F(o.Wiso)+' J',s:(I,o)=>`${F(o.n)} × 8,314 × ${F(I.T)} × ln(${F(I.P2/I.P1)})`,c:()=>'Batas terendah, paling mudah dipahami'},
+ {no:'6b',uni:1,n:'Energi menekan gas (tanpa pertukaran panas)',f:'W = [γ/(γ−1)] · nRT · [(P₂/P₁)^((γ−1)/γ) − 1]',v:o=>F(o.Wadi)+' J',s:(I,o)=>`4,45 × ${F(o.n)} × 8,314 × ${F(I.T)} × [${F(I.P2/I.P1)}^0,225 − 1]`,c:()=>'Opsi tingkat lanjut'},
+ {no:'7',n:'Energi listrik yang dibutuhkan',f:'E = W / η_k',v:o=>F(o.E)+' J = '+F(o.kWh)+' kWh',s:(I,o)=>`${F(o.W)} / ${F(I.etak)}`,c:()=>document.body.classList.contains('uni')?'Memakai W dari rumus '+(S.wm==='adi'?'6b':'6'):'Ke kWh: bagi 3,6 × 10⁶'},
+ {no:'8',n:'Energi per ton CO₂',f:'e = E / (m_t/1000)',v:o=>F(o.e)+' J/ton = '+F(o.ekWh)+' kWh/ton',s:(I,o)=>`${F(o.E)} / (${F(o.mt)}/1000)`,c:()=>'Angka pembanding antar sumber'},
+ {no:'9',n:'Tekanan di kedalaman',f:'P(h) = P₁ + ρ_f · g · h',v:o=>F(o.Ph)+' Pa = '+F(o.Ph/1e6)+' MPa',s:I=>`${F(I.P1)} + ${F(I.rhof)} × 9,81 × ${F(I.h)}`,c:()=>'Tekanan akibat berat kolom air'},
+ {no:'10',n:'Suhu di kedalaman',f:'T(h) = T₀ + Γ · h',v:o=>F(o.Th)+' K',s:I=>`${F(I.T0)} + ${F(I.G)} × ${F(I.h)}`,c:()=>''},
+ {no:'11',n:'Wujud CO₂ di kedalaman',f:'Aturan sederhana*',v:o=>o.phase,s:(I,o)=>`P(h) ${o.Ph>=K.Pc?'≥':'<'} P_c ; T(h) ${o.Th>=K.Tc?'≥':'<'} T_c`,c:()=>'Gas / cair / superkritis'},
+ {no:'12',n:'Kedalaman minimal agar superkritis',f:'h_min = maks{ (P_c − P₁)/(ρ_f g), (T_c − T₀)/Γ }',v:o=>F(o.hmin)+' m',s:(I,o)=>`maks{ ${F(o.ha)} ; ${F(o.hb)} }`,c:()=>'Hasil penting untuk pembelajaran'},
+ {no:'13',x:1,n:'CO₂ ke beton / disimpan',f:'m_b = α · m_t ; m_s = (1 − α) · m_t',v:o=>F(o.mb)+' kg / '+F(o.ms)+' kg',s:(I,o)=>`${F(I.alpha)} × ${F(o.mt)}`,c:()=>'Pembagian setelah kompresi'},
+ {no:'14',x:1,n:'Reaksi mineralisasi',f:'CaO + CO₂ → CaCO₃',v:o=>F(o.mCaO)+' kg CaO → '+F(o.mCaCO3)+' kg CaCO₃',s:(I,o)=>`m_CaO = ${F(o.mb)} × 56,08/44,01 ; m_CaCO₃ = ${F(o.mb)} × 100,09/44,01`,c:()=>'CO₂ terkunci sebagai batu kapur di dalam beton'},
+ {no:'15',x:1,n:'Volume beton yang menyerap CO₂ ini',f:'V_b = m_b / u',v:o=>F(o.Vb)+' m³',s:(I,o)=>`${F(o.mb)} / ${F(I.u)}`,c:()=>'Nilai u masih contoh, perlu dicek'}
+];
+function renderDer(o){
+ const I=S.in,uni=document.body.classList.contains('uni');
+ $('der').innerHTML='<tr><th>No</th><th>Hasil yang ditampilkan</th><th>Rumus</th><th style="text-align:right">Nilai</th><th>Catatan</th></tr>'+
+ DER.filter(d=>!d.uni||uni).map(d=>`<tr><td>${d.no}</td><td>${d.n}${d.x?' <span class="tagx">tambahan</span>':''}</td><td><span class="f">${d.f}</span>${uni?`<span class="sub">= ${d.s(I,o)}</span>`:''}</td><td class="num">${d.v(o)}</td><td class="note">${d.c(o)}</td></tr>`).join('');
+}
+$('cst').innerHTML='<tr><th>Nama</th><th>Simbol</th><th>Nilai</th></tr>'+CST.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`).join('');
+
+/* ===== SDD ===== */
+const near=(a,b,t=1e-9)=>Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b));
+const SPECS=[
+ {id:'SPEC-01',name:'Sumber & validasi masukan',mod:'Sumber CO₂',task:'T1',fn:'loadSource(), aturan syarat nilai',reg:[10,108,250,196,102],
+  req:'Pengguna memilih satu dari tiga sumber (kebakaran hutan, limbah kopi terdekomposisi, knalpot mobil); setiap masukan diperiksa terhadap syarat nilai.',
+  ac:'Semua masukan memenuhi syarat nilai (PDF bagian 2). Nilai tidak masuk akal ditolak (merah) atau diberi peringatan (kuning).',
+  val:()=>SRC[S.src].name,chk:o=>{const b=Object.keys(S.err);if(b.length)return['fail','ditolak: '+b.map(k=>INPUTS.find(d=>d.k===k).sym).join(', ')];if(!o.okP)return['fail','P₂ ≤ P₁'];return['pass','semua syarat terpenuhi'];}},
+ {id:'SPEC-02',name:'Penangkapan',mod:'Unit penangkap (absorber)',task:'T2',fn:'calc() rumus 1',reg:[282,30,76,276,24],
+  req:'Massa tertangkap m_t = η·m; sisanya (1 − η)m lepas ke udara.',ac:'Neraca massa: m_t + massa lepas = m.',
+  val:o=>F(o.mt)+' kg tertangkap',chk:(o,I)=>near(o.mt+o.ml,I.m)?['pass','m_t + lepas = m']:['fail','neraca tidak seimbang']},
+ {id:'SPEC-03',name:'Sifat gas di permukaan',mod:'Model gas ideal',task:'T3',fn:'calc() rumus 2–5',reg:null,
+  req:'Hitung jumlah mol, volume, kerapatan, dan tekanan bagian CO₂ dengan model gas ideal.',ac:'Konsisten: ρ · V = m_t.',
+  val:o=>F(o.V)+' m³',chk:o=>o.mt<=0?['wait','m_t = 0']:near(o.rho*o.V,o.mt,1e-9)?['pass','ρ · V = m_t']:['fail','ρ · V ≠ m_t']},
+ {id:'SPEC-04',name:'Kompresi',mod:'Kompresor',task:'T4',fn:'calc() rumus 6–8',reg:[420,246,92,62,326],
+  req:'Energi menekan gas dari P₁ ke P₂ dan energi listrik E = W/η_k.',ac:'P₂ > P₁, W > 0, dan E ≥ W (kompresor tidak pernah lebih dari 100% efisien).',
+  val:o=>F(o.kWh)+' kWh',chk:o=>!o.okP?['fail','P₂ harus > P₁']:(o.W>=0&&o.E>=o.W)?['pass','E = '+F(o.kWh)+' kWh ≥ W']:['fail','E < W']},
+ {id:'SPEC-05',name:'Pembagian',mod:'Percabangan',task:'T5',fn:'calc() rumus 13',reg:[570,250,60,58,212],
+  req:'Porsi α dari CO₂ tertangkap menuju pabrik beton, sisanya disimpan di bawah tanah.',ac:'m_b + m_s = m_t.',
+  val:o=>F(o.mb)+' / '+F(o.ms)+' kg',chk:o=>near(o.mb+o.ms,o.mt)?['pass','m_b + m_s = m_t']:['fail','tidak seimbang']},
+ {id:'SPEC-06',name:'Beton (mineralisasi)',mod:'Pabrik beton',task:'T6',fn:'calc() rumus 14–15',reg:[680,152,265,153,144],
+  req:'CO₂ bereaksi dengan CaO menjadi CaCO₃ di dalam beton (CaO + CO₂ → CaCO₃).',ac:'Kekekalan massa reaksi: m_CaO + m_b = m_CaCO₃.',
+  val:o=>F(o.Vb)+' m³ beton',chk:o=>o.mb<=0?['wait','α = 0']:near(o.mCaO+o.mb,o.mCaCO3,1e-4)?['pass','CaO + CO₂ = CaCO₃']:['fail','massa tidak kekal']},
+ {id:'SPEC-07',name:'Penyimpanan superkritis',mod:'Sumur injeksi & reservoir',task:'T7',fn:'calc() rumus 9–12',reg:[470,312,480,236,568],
+  req:'CO₂ disimpan di kedalaman h dalam wujud superkritis (padat seperti cairan, menempati ruang kecil).',ac:'Wujud di kedalaman h = superkritis, yaitu h ≥ h_min.',
+  val:o=>o.phase,chk:(o,I)=>o.ms<=0?['wait','tidak ada yang disimpan']:o.phase==='superkritis'?['pass','superkritis di '+F(I.h)+' m']:['fail','masih '+o.phase+'; perlu h ≥ '+F(o.hmin)+' m']}
+];
+const TASKS=['T1 Pilihan sumber, nilai awal, dan validasi masukan','T2 Penangkapan dan CO₂ yang lepas ke udara','T3 Sifat gas di permukaan (gas ideal)','T4 Kompresi dan energi listrik','T5 Pembagian beton / penyimpanan','T6 Mineralisasi menjadi beton','T7 Kedalaman, wujud CO₂, dan h_min'];
+const taskDone=TASKS.map(()=>true);
+const STEPS=[['1 · Specify','Apa & mengapa'],['2 · Plan','Arsitektur & model'],['3 · Tasks','Pecah pekerjaan'],['4 · Implement','Spec → kode'],['5 · Validate','Uji kriteria']];
+const stCol={pass:'#34d399',fail:'#f87171',wait:'#facc15'};
+const tagTxt=r=>r[0]==='pass'?'✔ PASS':r[0]==='fail'?'✖ FAIL':'… tunggu';
+function renderSteps(){
+ $('steps').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}" class="${i===S.step?'on':''}">${s[0]} <small style="color:var(--mu)">${s[1]}</small></button>`).join('');
+ $('steps').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.step=+b.dataset.i;renderSteps();renderSDD();});
+}
+function renderSDD(){
+ const b=$('sddBody'),st=S.step,o=S.o,I=S.in;
+ if(st===0)b.innerHTML=`<p><b>Tujuan:</b> siswa SMA dan mahasiswa melihat satu alur CCUS utuh, dari tiga sumber CO₂ sampai menjadi beton atau tersimpan di bawah tanah, lalu menghitung sendiri berapa CO₂ yang lepas ke udara, berapa energi yang dibutuhkan, dan seberapa dalam CO₂ harus disimpan.</p>
+  <div class="scroll"><table><tr><th>ID</th><th>Kebutuhan (requirement)</th><th>Kriteria penerimaan</th></tr>${SPECS.map(s=>`<tr><td><code>${s.id}</code></td><td>${s.req}</td><td>${s.ac}</td></tr>`).join('')}</table></div>`;
+ if(st===1)b.innerHTML=`<p><b>Arsitektur modul</b> (tiap modul = satu wilayah pada skema):</p>
+  <div class="scroll"><table><tr><th>Spec</th><th>Modul</th><th>Rumus</th></tr>${SPECS.map(s=>`<tr><td><code>${s.id}</code></td><td>${s.mod}</td><td>${s.fn.replace('calc() ','')}</td></tr>`).join('')}</table></div>
+  <p><b>Pembagian variabel:</b></p>
+  <div class="eq">Masukan bebas: m, y, T, P₁, η, P₂, η_k, h, T₀, Γ, ρ_f (bawaan) · tambahan: α, u</div>
+  <div class="eq">Konstanta: R, g, M, T_c, P_c, γ · tambahan: M_CaO, M_CaCO₃</div>
+  <div class="eq">Turunan: rumus 1–12 dari PDF · tambahan: rumus 13–15 (beton)</div>
+  <p class="note">Model bersifat langsung (tidak bergantung waktu): setiap perubahan masukan menghitung ulang seluruh rantai seketika. Teknologi: JavaScript murni untuk perhitungan, three.js (WebGL) untuk tampilan 3D.</p>`;
+ if(st===2){const n=taskDone.filter(Boolean).length;
+  b.innerHTML=`<div class="bar"><i style="width:${n/TASKS.length*100}%"></i></div><p>${n}/${TASKS.length} tugas selesai</p>`+
+  TASKS.map((t,i)=>`<label style="display:block;margin:4px 0"><input type="checkbox" data-i="${i}" ${taskDone[i]?'checked':''}> ${t} <code>${SPECS[i].id}</code></label>`).join('');
+  b.querySelectorAll('input').forEach(c=>c.onchange=()=>{taskDone[+c.dataset.i]=c.checked;renderSDD();});}
+ if(st===3)b.innerHTML=`<div class="scroll"><table><tr><th>Spec</th><th>Task</th><th>Bagian kode</th><th style="text-align:right">Nilai langsung</th></tr>${SPECS.map(s=>`<tr><td><code>${s.id}</code></td><td>${s.task}</td><td><code>${s.fn}</code></td><td class="num">${s.val(o,I)}</td></tr>`).join('')}</table></div>`;
+ if(st===4){const rs=SPECS.map(s=>s.chk(o,I)),np=rs.filter(r=>r[0]==='pass').length;
+  b.innerHTML=`<div class="bar"><i style="width:${np/SPECS.length*100}%"></i></div><p>${np}/${SPECS.length} kriteria lulus. SPEC-07 sengaja bisa FAIL: coba cari kedalaman yang cukup agar CO₂ menjadi superkritis.</p>
+  <div class="scroll"><table><tr><th>Spec</th><th>Kriteria penerimaan</th><th>Hasil</th></tr>${SPECS.map((s,i)=>`<tr><td><code>${s.id}</code></td><td>${s.ac}</td><td><span class="tag ${rs[i][0]}">${tagTxt(rs[i])}</span> ${rs[i][1]}</td></tr>`).join('')}</table></div>`;}
+}
+
+/* ===== Mode inkuiri ===== */
+const MET={ml:['CO₂ lepas ke udara','kg',o=>o.ml],mlp:['Persentase lepas ke udara','%',()=>100*(1-S.in.eta)],kwh:['Energi listrik kompresi','kWh',o=>o.kWh],ekwh:['Energi per ton CO₂','kWh/ton',o=>o.ekWh],hmin:['Kedalaman minimal superkritis','m',o=>o.hmin],vb:['Volume beton','m³',o=>o.Vb]};
+$('spM').innerHTML=Object.entries(MET).map(([k,v])=>`<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
+const LOG=[];
+const spU=()=>{$('spU').textContent=MET[$('spM').value][1];};
+$('spM').onchange=spU;
+$('spGo').onclick=()=>{
+ const t=parse($('spT').value);if(isNaN(t)){$('spSt').textContent='Isi target berupa angka dulu.';return;}
+ const k=$('spM').value,op=$('spO').value,p=parse($('spP').value),v=MET[k][2](S.o),ok=isFinite(v)&&(op==='≤'?v<=t:v>=t),I=S.in;
+ LOG.push({n:LOG.length+1,src:SRC[S.src].name,snap:`m=${I.m}; η=${I.eta}; P₂=${I.P2/1e6} MPa; h=${I.h} m; α=${I.alpha}`,k,op,t,p:isNaN(p)?'':p,v,ok});
+ $('spSt').textContent=`Hasil ${fmt(v)} ${MET[k][1]} → spesifikasi ${ok?'PASS':'FAIL'}`+(isNaN(p)?'':` · prediksimu ${fmt(p)} (selisih ${fmt(Math.abs(v-p))})`);
+ $('spTbl').innerHTML='<tr><th>#</th><th>Sumber</th><th>Pengaturan</th><th>Spesifikasi</th><th>Prediksi</th><th>Hasil</th><th>Status</th></tr>'+LOG.map(r=>`<tr><td>${r.n}</td><td>${r.src}</td><td class="note">${r.snap}</td><td>${MET[r.k][0]} ${r.op} ${fmt(r.t)}</td><td>${r.p===''?'':fmt(r.p)}</td><td class="num">${fmt(r.v)}</td><td class="${r.ok?'pass':'fail'}">${r.ok?'✔ PASS':'✖ FAIL'}</td></tr>`).join('');
+ $('spCsv').value='no,sumber,pengaturan,metrik,operator,target,prediksi,hasil,status\n'+LOG.map(r=>[r.n,r.src,'"'+r.snap+'"',r.k,r.op,r.t,r.p,+r.v.toPrecision(6),r.ok?'PASS':'FAIL'].join(',')).join('\n');
+};
+$('spCopy').onclick=()=>{$('spCsv').select();try{navigator.clipboard.writeText($('spCsv').value).catch(()=>{});}catch(e){}};
+
+/* ===== Pembaruan ===== */
+function update(){
+ const o=calc();S.o=o;const I=S.in;
+ const want=Math.max(1500,I.h*1.15,isFinite(o.hmin)?o.hmin*1.15:0);S.dmax=Math.min(8000,Math.ceil(want/500)*500);
+ renderStats(o);renderDer(o);if(S.step>=3)renderSDD();
+}
+function setLevel(u){document.body.classList.toggle('uni',u);$('bUni').classList.toggle('on',u);$('bSma').classList.toggle('on',!u);update();}
+$('bSma').onclick=()=>setLevel(false);$('bUni').onclick=()=>setLevel(true);
+$('bSdd').onclick=e=>{S.sdd=!S.sdd;e.currentTarget.classList.toggle('on',S.sdd);e.currentTarget.textContent='Mode SDD: '+(S.sdd?'ON':'OFF');};
+$('bRun').onclick=e=>{S.run=!S.run;e.currentTarget.textContent=S.run?'⏸ Jeda':'▶ Lanjut';};
+$('bReset').onclick=()=>{S.wm='iso';$('sWm').value='iso';loadSource(S.src,true);};
+
+Object.assign(APP,{calc,SPECS,SRC,fmt,pc,stCol,tagTxt});window.APP=APP;
+renderSide();
+for(const k in COMMON)S.in[k]=COMMON[k];
+loadSource('hutan',true);
+spU();renderSteps();renderSDD();
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.run=false;$('bRun').textContent='▶ Lanjut';}
+}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const A=window.APP,S=A.S,view=document.getElementById('view'),msg=document.getElementById('v3msg');
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const Z=2;                       // garis proses (z)
+const FRONT=8;                   // muka potongan tanah
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true});}
+catch(e){msg.textContent='Perangkat ini tidak mendukung WebGL, jadi tampilan 3D tidak dapat dimuat. Semua angka dan tabel di bawah tetap berfungsi.';throw e;}
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+view.prepend(renderer.domElement);
+const lr=new CSS2DRenderer();lr.domElement.className='l2d';view.appendChild(lr.domElement);
+msg.remove();
+
+/* ---------- adegan, langit, cahaya ---------- */
+const scene=new THREE.Scene();
+const pm=new THREE.PMREMGenerator(renderer);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+scene.background=canvasTex(4,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0d1b3d');gr.addColorStop(.55,'#34466e');gr.addColorStop(.85,'#b9805a');gr.addColorStop(1,'#d9a06a');g.fillStyle=gr;g.fillRect(0,0,w,h);});
+scene.fog=new THREE.Fog(0x2a3354,70,160);
+scene.add(new THREE.HemisphereLight(0xc7d8ff,0x4a3520,0.9));
+const sun=new THREE.DirectionalLight(0xffe0bd,2.4);sun.position.set(-18,30,22);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-28,right:28,top:22,bottom:-16,near:1,far:90});sun.shadow.bias=-0.0004;scene.add(sun);
+const fireLight=new THREE.PointLight(0xff7a2a,0,28,1.6);fireLight.position.set(-14.5,2.5,1);scene.add(fireLight);
+
+const cam=new THREE.PerspectiveCamera(36,1.6,0.5,320);
+const ctl=new OrbitControls(cam,renderer.domElement);
+Object.assign(ctl,{enableDamping:true,dampingFactor:.08,enablePan:false,minDistance:22,maxDistance:80,minPolarAngle:.35,maxPolarAngle:1.52,minAzimuthAngle:-1.05,maxAzimuthAngle:1.05});
+function homeView(){const asp=view.clientWidth/Math.max(1,view.clientHeight),tv=Math.tan(THREE.MathUtils.degToRad(cam.fov)/2);
+ const dist=Math.max(23/(tv*asp),17.5/tv)*1.02;ctl.target.set(0,-1.2,0);cam.position.copy(V(9,11,43).normalize().multiplyScalar(dist).add(ctl.target));ctl.maxDistance=Math.max(80,dist*1.3);ctl.update();}
+
+const M=(c,r=.8,m=0,x={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...x});
+const add=(geo,mat,pos,parent=scene,cast=true,recv=true)=>{const o=new THREE.Mesh(geo,mat);o.position.copy(pos);o.castShadow=cast;o.receiveShadow=recv;parent.add(o);return o;};
+const steel=M(0xa9b6c4,.32,.85),pipeMat=M(0x8f9cab,.35,.8),darkSteel=M(0x4a5666,.45,.7);
+function pipe(pts,r=.18,mat=pipeMat,parent=scene){
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],len=a.distanceTo(b);
+  const m=add(new THREE.CylinderGeometry(r,r,len,18),mat,a.clone().add(b).multiplyScalar(.5),parent);
+  m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());}
+ for(let i=1;i<pts.length-1;i++)add(new THREE.SphereGeometry(r*1.15,16,12),mat,pts[i],parent);
+}
+
+/* ---------- blok tanah (diorama terpotong) ---------- */
+const strata=canvasTex(256,512,(g,w,h)=>{
+ const L=[['#6b4f36',.05],['#7d6650',.12],['#9a8462',.2],['#555a63',.12],['#8a7656',.22],['#5f5648',.13],['#3e414b',.16]];
+ let y=0;for(const [c,f] of L){const hh=f*h;g.fillStyle=c;g.beginPath();g.moveTo(0,y);for(let x=0;x<=w;x+=16)g.lineTo(x,y+Math.sin(x*.05+y)*2);g.lineTo(w,y+hh+2);g.lineTo(0,y+hh+2);g.fill();y+=hh;}
+ for(let i=0;i<5000;i++){g.fillStyle=`rgba(${Math.random()<.5?0:255},${Math.random()<.5?0:255},${Math.random()<.5?0:255},.06)`;g.fillRect(Math.random()*w,Math.random()*h,1.5,1.5);}
+});
+const rockSide=M(0xffffff,.95,0,{map:strata}),rockDark=M(0x2c2f36,1);
+add(new THREE.BoxGeometry(40,14,16),[rockSide,rockSide,rockDark,rockDark,rockSide,rockSide],V(0,-7.4,0),scene,false,true);
+const grassTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#4a6a2f';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const s=Math.random();g.fillStyle=s<.5?'rgba(90,130,55,.5)':s<.8?'rgba(40,60,25,.5)':'rgba(120,100,60,.4)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+const burntTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#3b342a';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const s=Math.random();g.fillStyle=s<.6?'rgba(20,18,15,.6)':s<.85?'rgba(90,80,60,.5)':'rgba(140,70,30,.35)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+const topMat=M(0xffffff,.95,0,{map:grassTex}),soilSide=M(0x5a4330,1);
+add(new THREE.BoxGeometry(40,.4,16),[soilSide,soilSide,topMat,soilSide,soilSide,soilSide],V(0,-.2,0),scene,false,true);
+// area beton & proses: lantai beton
+add(new THREE.BoxGeometry(27,.06,7),M(0x8d8f91,.9),V(5.5,.03,Z),scene,false,true);
+
+/* ---------- penggaris kedalaman, reservoir, sumur, h_min ---------- */
+const yOf=d=>-.6-d/S.dmax*13.2;
+const lbls=[];
+function L(cls,parent=scene){const d=document.createElement('div');d.className='lbl '+cls;const o=new CSS2DObject(d);parent.add(o);lbls.push(o);return o;}
+const setT=(o,t)=>{if(o.element.textContent!==t)o.element.textContent=t;};
+let ruler=new THREE.Group(),rulerMax=-1;scene.add(ruler);
+function buildRuler(){
+ scene.remove(ruler);ruler.traverse(o=>{if(o.isCSS2DObject)o.element.remove();});ruler=new THREE.Group();scene.add(ruler);
+ const st=S.dmax<=2000?500:1000,tick=M(0xe5e7eb,.6);
+ for(let d=0;d<=S.dmax;d+=st){const y=yOf(d);add(new THREE.BoxGeometry(.7,.06,.06),tick,V(-19.55,y,FRONT+.04),ruler,false,false);
+  const o=L('tick',ruler);o.position.set(-18.7,y,FRONT+.1);o.element.textContent=d.toLocaleString('id-ID')+' m';}
+ rulerMax=S.dmax;
+}
+const res=new THREE.Group();scene.add(res);
+const resMat=M(0x7c5cd6,.6,0,{emissive:0x2a1060,emissiveIntensity:.6});
+add(new THREE.BoxGeometry(22,.62,16.3),resMat,V(9,0,0),res,false,true);
+add(new THREE.BoxGeometry(22,.5,16.3),M(0x3a3d45,.9),V(9,.6,0),res,false,true);
+const lblCap=L('mut',res);lblCap.position.set(15,.75,FRONT+.3);lblCap.element.textContent='Caprock (lapisan penyegel)';
+const casing=add(new THREE.CylinderGeometry(.24,.24,1,20).translate(0,-.5,0),darkSteel,V(5,0,FRONT-.1),scene,false,false);
+// kepala sumur
+add(new THREE.BoxGeometry(.7,.5,.7),M(0xc0392b,.5,.4),V(5,.3,FRONT-.1));
+const wheel=new THREE.TorusGeometry(.22,.05,8,20);[0,1].forEach(i=>{const w=add(wheel,M(0xd1d5db,.4,.8),V(5+(i?.45:-.45),.42,FRONT-.1));w.rotation.y=Math.PI/2;});
+pipe([V(5,.8,Z),V(5,.8,FRONT-.1),V(5,.5,FRONT-.1)],.18);
+const hminLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(-20,0,FRONT+.06),V(20,0,FRONT+.06)]),new THREE.LineDashedMaterial({color:0xfacc15,dashSize:.6,gapSize:.4}));
+hminLine.computeLineDistances();scene.add(hminLine);
+const lblHmin=L('ye keep');const lblRes=L('pu');
+
+/* ---------- unit penangkap (absorber) ---------- */
+add(new THREE.BoxGeometry(3.4,.3,3.4),M(0x9a9c9e,.9),V(-6,.15,Z));
+add(new THREE.CylinderGeometry(1.1,1.1,8.6,40),steel,V(-6,4.6,Z));
+add(new THREE.SphereGeometry(1.1,40,16,0,Math.PI*2,0,Math.PI/2),steel,V(-6,8.9,Z));
+add(new THREE.CylinderGeometry(.3,.3,1.8,20),darkSteel,V(-6,10.5,Z));
+const ringG=new THREE.TorusGeometry(1.13,.06,8,40);for(const y of [1.6,3.4,5.2,7]){const r=add(ringG,darkSteel,V(-6,y,Z));r.rotation.x=Math.PI/2;}
+const liquid=add(new THREE.CylinderGeometry(1.13,1.13,1.6,40,1,true),new THREE.MeshStandardMaterial({color:0x34d399,emissive:0x0f7a52,emissiveIntensity:.9,transparent:true,opacity:.55,roughness:.2}),V(-6,2.5,Z),scene,false,false);
+// tangga
+for(let i=0;i<16;i++)add(new THREE.BoxGeometry(.5,.05,.05),darkSteel,V(-6,0.6+i*.5,Z+1.2),scene,false,false);
+const lblVent=L('or'),lblCaught=L('gr');
+
+/* ---------- kompresor ---------- */
+add(new THREE.BoxGeometry(3.6,.25,2.4),M(0x5b6470,.8,.3),V(-1,.13,Z));
+add(new THREE.BoxGeometry(2.2,1.5,1.7),M(0x2f6f9f,.45,.45),V(-1.4,1,Z));
+const motor=add(new THREE.CylinderGeometry(.55,.55,1.1,24),M(0x9ca3af,.4,.8),V(.3,1,Z));motor.rotation.z=Math.PI/2;
+const fan=new THREE.Group();fan.position.set(-1.4,1,Z+.9);scene.add(fan);
+for(let i=0;i<4;i++){const b=add(new THREE.BoxGeometry(.12,.55,.03),M(0xe5e7eb,.4,.6),V(0,.28,0),fan,false,false);b.geometry.translate(0,0,0);const g=new THREE.Group();g.add(b);g.rotation.z=i*Math.PI/2;fan.add(g);}
+const lblCmp=L('cy');
+
+/* ---------- pipa utama & percabangan ---------- */
+pipe([V(-6,.8,Z),V(9.2,.8,Z)],.2);
+add(new THREE.SphereGeometry(.36,20,14),M(0x22d3ee,.3,.6),V(5,.8,Z));
+const valve=add(new THREE.TorusGeometry(.3,.05,8,20),M(0xfacc15,.4,.6),V(5,1.35,Z));valve.rotation.x=Math.PI/2;
+
+/* ---------- pabrik beton ---------- */
+add(new THREE.BoxGeometry(4.2,3.4,5),M(0xd6d3cc,.85),V(11.2,1.7,1));
+add(new THREE.BoxGeometry(4.5,.25,5.3),M(0x6b7280,.6,.4),V(11.2,3.5,1));
+add(new THREE.BoxGeometry(1.4,1.8,.05),M(0x3f4652,.7),V(11.2,.9,3.53));
+for(const z of [-1.4,1.6]){add(new THREE.CylinderGeometry(1,1,4.6,28),M(0xe5e7eb,.5,.3),V(15.4,3,z));add(new THREE.ConeGeometry(1,.9,28),M(0x9ca3af,.5,.5),V(15.4,5.75,z));
+ add(new THREE.ConeGeometry(1,1,28).rotateX(Math.PI),M(0x9ca3af,.5,.5),V(15.4,.2,z),scene,true,false);
+ for(const dx of [-.7,.7])for(const dz of [-.7,.7])add(new THREE.CylinderGeometry(.06,.06,1.2),darkSteel,V(15.4+dx,.6,z+dz));}
+const belt=add(new THREE.BoxGeometry(3.2,.15,.6),M(0x374151,.7,.3),V(13.4,3.3,0.1));belt.rotation.z=.35;
+const drum=add(new THREE.CylinderGeometry(.75,.55,1.8,24),M(0xf59e0b,.5,.3),V(11.2,4.3,1));drum.rotation.z=Math.PI/2.4;
+const blocks=new THREE.InstancedMesh(new THREE.BoxGeometry(.85,.42,.42),M(0xb8bcc2,.95),24);blocks.castShadow=blocks.receiveShadow=true;blocks.count=0;scene.add(blocks);
+{const m=new THREE.Matrix4();for(let i=0;i<24;i++){const c=i%4,row=Math.floor(i/4)%3,lay=Math.floor(i/12);m.setPosition(13.6+c*.92,.24+row*.44,4.6+lay*.5);blocks.setMatrixAt(i,m);}}
+const lblBet=L('ye');
+
+/* ---------- sumber (dibangun ulang saat ganti sumber) ---------- */
+const src=new THREE.Group();scene.add(src);let carBody=null,fireSpots=[],groundGlow=null;
+const lblSrc=L('src');lblSrc.position.set(-14.5,.4,FRONT-.4);
+function clearSrc(){src.traverse(o=>{if(o.isMesh){o.geometry.dispose();}});src.clear();carBody=null;fireSpots=[];groundGlow=null;}
+const glowTex=canvasTex(256,256,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(255,150,50,.95)');r.addColorStop(.35,'rgba(255,90,20,.45)');r.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
+function tree(x,z,burnt){const h=2.2+Math.random()*1.6;
+ add(new THREE.CylinderGeometry(.12,.16,1.1,8),M(burnt?0x120e0b:0x3b2a1f,.95),V(x,.55,z),src);
+ const k=burnt?.78:1,c=burnt?M(0x0f0c0a,1,0,{emissive:0x5a1800,emissiveIntensity:.12}):M(0x2f5d32,.85);
+ add(new THREE.ConeGeometry(.85*k,h,9),c,V(x,1+h/2,z),src);add(new THREE.ConeGeometry(.62*k,h*.7,9),c,V(x,1.3+h*.75,z),src);
+ if(burnt)fireSpots.push({p:V(x,0,z),tree:true,h});}
+const SRCDEF={
+ hutan:{build(){for(let i=0;i<26;i++){const x=-19+Math.random()*9,z=-4.5+Math.random()*10;tree(x,z,!(z<-1.6&&Math.random()<.85)&&x>-18.6&&x<-10.4);}
+   for(let i=0;i<12;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*3.4;fireSpots.push({p:V(-14.5+Math.cos(a)*r,0,1+Math.sin(a)*r),tree:false,h:.6});}
+   groundGlow=add(new THREE.PlaneGeometry(10,10).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),V(-14.5,.05,1),src,false,false);
+   const hood=add(new THREE.CylinderGeometry(1.2,5.6,1.6,40,1,true),M(0x7f93a8,.35,.8,{side:THREE.DoubleSide}),V(-14.5,7.4,1),src);
+   for(const [dx,dz] of [[-4,-3],[4,-3],[-4,4],[4,4]])pipe([V(-14.5+dx,0,1+dz),V(-14.5+dx*.95,6.7,1+dz*.95)],.08,darkSteel,src);
+   pipe([V(-14.5,8.1,1),V(-14.5,8.6,1),V(-7.1,8.6,Z)],.36,pipeMat,src);
+   fireLight.intensity=60;topMat.map=burntTex;topMat.needsUpdate=true;},
+  spawn(){const x=-18.5+Math.random()*8,z=-3+Math.random()*8;return [V(x,1.3,z),[V(x,5,z),V(-14.5,7.2,1),V(-14.5,8.6,1),V(-7.1,8.6,Z),V(-6,7.6,Z)]];},smoke:true},
+ kopi:{build(){
+   add(new THREE.BoxGeometry(6,2.6,3.6),M(0x3f5f4a,.7,.2),V(-14.5,1.3,1),src);
+   add(new THREE.BoxGeometry(6.3,.25,3.9),M(0x2f4a3a,.6,.3),V(-14.5,2.72,1),src);
+   const win=add(new THREE.PlaneGeometry(4.6,1.6),new THREE.MeshStandardMaterial({color:0x9fd8f0,transparent:true,opacity:.22,roughness:.05,metalness:.1}),V(-14.5,1.4,2.81),src,false,false);
+   const heap=add(new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2),M(0x3b2416,1),V(-14.8,.15,1),src);heap.scale.set(2.6,1.1,1.5);
+   for(let i=0;i<5;i++){const s=add(new THREE.SphereGeometry(.5,14,10),M(0xa07a50,.95),V(-18.6+(i%3)*.95,.35+Math.floor(i/3)*.55,4+(i%2)*.4),src);s.scale.set(1,.65,.75);}
+   pipe([V(-12.5,2.6,1),V(-12.5,5,1),V(-7.1,5,Z)],.2,pipeMat,src);
+   fireLight.intensity=0;topMat.map=grassTex;topMat.needsUpdate=true;},
+  spawn(){return [V(-16.5+Math.random()*3.4,.9+Math.random()*.4,.3+Math.random()*1.4),[V(-12.5,2.3,1),V(-12.5,5,1),V(-7.1,5,Z),V(-6,5,Z)]];}},
+ mobil:{build(){
+   add(new THREE.BoxGeometry(12,.03,3.6),M(0x2b2d31,.9),V(-14,.02,.6),src,false,true);
+   for(let i=0;i<5;i++)add(new THREE.BoxGeometry(1,.035,.12),M(0xf5f5f5,.6),V(-19+i*2.4,.03,-.9),src,false,true);
+   const car=new THREE.Group();car.position.set(-14.6,0,.4);src.add(car);carBody=car;
+   const paint=M(0xb4232c,.28,.6);
+   add(new THREE.BoxGeometry(4.6,.85,2),paint,V(0,.85,0),car);
+   add(new THREE.BoxGeometry(2.5,.75,1.8),paint,V(.15,1.62,0),car);
+   const glass=M(0x0f1c2a,.08,.9);add(new THREE.BoxGeometry(2.3,.6,1.84),glass,V(.15,1.62,0),car,false,false);
+   for(const [x,z] of [[-1.5,1],[1.5,1],[-1.5,-1],[1.5,-1]]){const w=add(new THREE.CylinderGeometry(.45,.45,.35,24),M(0x111111,.8),V(x,.45,z),car);w.rotation.x=Math.PI/2;
+    const hub=add(new THREE.CylinderGeometry(.22,.22,.37,16),M(0xcbd5e1,.3,.9),V(x,.45,z),car,false,false);hub.rotation.x=Math.PI/2;}
+   for(const z of [-.65,.65])add(new THREE.BoxGeometry(.06,.18,.4),M(0xfff4c2,.3,0,{emissive:0xfff0b0,emissiveIntensity:1.5}),V(-2.32,.95,z),car,false,false);
+   add(new THREE.CylinderGeometry(.08,.08,.5,12).rotateZ(Math.PI/2),darkSteel,V(2.45,.42,-.6),car);
+   pipe([V(-11.95,.42,-.2),V(-10,.42,-.2),V(-8.2,1.5,Z),V(-7.1,1.6,Z)],.15,M(0x1f2937,.7,.1),src);
+   fireLight.intensity=0;topMat.map=grassTex;topMat.needsUpdate=true;},
+  spawn(){return [V(-11.95,.42,-.2),[V(-10,.42,-.2),V(-8.2,1.5,Z),V(-7.1,1.6,Z),V(-6,1.8,Z)]];}}
+};
+
+/* ---------- partikel (shader titik bercahaya) ---------- */
+const glowVS=`attribute vec3 color;attribute float alpha;attribute float size;uniform float uScale;varying vec3 vC;varying float vA;
+void main(){vC=color;vA=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=size*uScale/-mv.z;gl_Position=projectionMatrix*mv;}`;
+const glowFS=`varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d);gl_FragColor=vec4(vC,a*vA);}`;
+function pointsSys(max,blend){
+ const g=new THREE.BufferGeometry(),p=new Float32Array(max*3),c=new Float32Array(max*3),a=new Float32Array(max),s=new Float32Array(max);
+ g.setAttribute('position',new THREE.BufferAttribute(p,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(c,3).setUsage(THREE.DynamicDrawUsage));
+ g.setAttribute('alpha',new THREE.BufferAttribute(a,1).setUsage(THREE.DynamicDrawUsage));g.setAttribute('size',new THREE.BufferAttribute(s,1).setUsage(THREE.DynamicDrawUsage));
+ const mat=new THREE.ShaderMaterial({uniforms:{uScale:{value:500}},vertexShader:glowVS,fragmentShader:glowFS,transparent:true,depthWrite:false,blending:blend});
+ const pts=new THREE.Points(g,mat);pts.frustumCulled=false;scene.add(pts);if(blend===THREE.AdditiveBlending&&max===900){mat.depthTest=false;pts.renderOrder=10;}
+ return {g,p,c,a,s,mat,max,write(list,fn){let n=0;for(const q of list){if(n>=max)break;fn(q,n);n++;}g.setDrawRange(0,n);for(const k of ['position','color','alpha','size'])g.attributes[k].needsUpdate=true;}};
+}
+const GLOW=pointsSys(900,THREE.AdditiveBlending),SMOKE=pointsSys(420,THREE.NormalBlending),FIRE=pointsSys(700,THREE.AdditiveBlending),EMBER=pointsSys(160,THREE.AdditiveBlending),STORE=pointsSys(320,THREE.AdditiveBlending);
+const COL={src:new THREE.Color(0xbfe9ff),cap:new THREE.Color(0x34d399),vent:new THREE.Color(0xfb923c),bet:new THREE.Color(0xfacc15),sto:new THREE.Color(0xa78bfa)};
+let fire=[],embers=[],fireT=0,emberT=0,P=[],smoke=[],stored=[],nBlocks=0,acc={v:0,b:0},spawnT=0,smokeT=0,t=0;
+function atCapture(p){acc.v+=1-S.in.eta;
+ if(acc.v>=1-1e-9){acc.v-=1;p.k='vent';p.path=[V(-6,9.6,Z),V(-6,11.6,Z),V(-6+Math.random()*4-1.2,17+Math.random()*3,Z-1+Math.random()*2)];p.end=q=>q.dead=1;}
+ else{p.k='cap';p.path=[V(-6,.8,Z),V(5,.8,Z)];p.end=split;}}
+function split(p){acc.b+=S.in.alpha;
+ if(acc.b>=1-1e-9){acc.b-=1;p.k='bet';p.path=[V(9.2,.8,Z)];p.end=q=>{q.dead=1;nBlocks=Math.min(24,nBlocks+.2);};}
+ else{const yR=yOf(S.in.h),u=Math.random(),v=Math.random()*2-1;p.k='sto';p.path=[V(5,.8,FRONT-.1),V(5,yR,FRONT+.2),V(-1.5+u*21,yR+v*.24,FRONT+.22)];p.end=q=>{q.dead=1;stored.push([u,v]);if(stored.length>300)stored.shift();};}}
+function simulate(dt){
+ t+=dt;spawnT+=dt;const def=SRCDEF[S.src];
+ while(spawnT>.085){spawnT-=.085;if(P.length<880){const [p,path]=def.spawn();P.push({p,path,k:'src',end:atCapture});}}
+ const sp=5.2*dt;
+ for(const q of P){let move=sp;while(move>0&&!q.dead){if(!q.path.length){q.end(q);continue;}const tg=q.path[0],d=q.p.distanceTo(tg);
+  if(d<=move){q.p.copy(tg);q.path.shift();move-=d;if(!q.path.length)q.end(q);}else{q.p.lerp(tg,move/d);move=0;}}}
+ P=P.filter(q=>!q.dead);
+ if(def.smoke&&fireSpots.length){
+  const pick=()=>fireSpots[Math.random()*fireSpots.length|0];
+  fireT+=dt;while(fireT>.003){fireT-=.003;if(fire.length<690){const s=pick(),a=Math.random()*6.283,r=Math.random()*(s.tree?.55:.7);
+   fire.push({p:V(s.p.x+Math.cos(a)*r,.1+Math.random()*(s.tree?s.h*1.1:.4),s.p.z+Math.sin(a)*r),v:1.4+Math.random()*2.2,life:.45+Math.random()*.7,age:0,sz:1.1+Math.random()*1.4,ph:Math.random()*6});}}
+  emberT+=dt;while(emberT>.03){emberT-=.03;if(embers.length<155){const s=pick();embers.push({p:V(s.p.x+Math.random()-.5,1+Math.random()*2,s.p.z+Math.random()-.5),v:1.8+Math.random()*2,life:1.8+Math.random()*1.8,age:0,ph:Math.random()*6});}}
+  smokeT+=dt;while(smokeT>.045){smokeT-=.045;if(smoke.length<410){const s=pick();smoke.push({p:V(s.p.x+Math.random()-.5,2.4+Math.random()*1.5,s.p.z+Math.random()-.5),a:0,s:2+Math.random()*1.4,esc:Math.random()<.18,ph:Math.random()*6});}}
+ }
+ for(const f of fire){f.age+=dt;f.p.y+=f.v*dt*(1+f.age);f.p.x+=(Math.sin(t*7+f.ph)*.5+.25)*dt;f.p.z+=Math.cos(t*6+f.ph)*.35*dt;}
+ fire=fire.filter(f=>f.age<f.life);
+ for(const e of embers){e.age+=dt;e.p.y+=e.v*dt;e.p.x+=(Math.sin(t*3+e.ph)*.8+.4)*dt;e.p.z+=Math.cos(t*2.5+e.ph)*.6*dt;}
+ embers=embers.filter(e=>e.age<e.life&&e.p.y<9);
+ for(const m of smoke){const up=m.p.y<6.4||m.esc;m.p.y+=(1.5+m.a)*dt;
+  if(m.esc&&m.p.y>6){m.p.x+=(m.p.x+14.5)*.35*dt;m.p.z+=(m.p.z-1)*.35*dt;}else{m.p.x+=(-14.5-m.p.x)*.3*dt;m.p.z+=(1-m.p.z)*.3*dt;}
+  m.p.x+=Math.sin(t+m.ph)*.2*dt;m.a+=dt*(m.esc?.16:.24);m.s+=dt*1.6;if(!m.esc&&m.p.y>7.6)m.a=1;}
+ smoke=smoke.filter(m=>m.a<1);
+ if(groundGlow)groundGlow.material.opacity=.75+.2*Math.sin(t*8)+.08*Math.sin(t*19);
+ nBlocks=Math.min(24,nBlocks);
+ // gerakan properti
+ if(S.src==='hutan')fireLight.intensity=55+12*Math.sin(t*9)+8*Math.sin(t*21);
+ fan.rotation.z-=dt*9;valve.rotation.z+=dt*.5;drum.rotation.y+=dt*1.5;
+ if(carBody)carBody.position.y=.012*Math.sin(t*40);
+}
+function writePoints(yR){
+ GLOW.write(P,(q,i)=>{GLOW.p.set([q.p.x,q.p.y,q.p.z],i*3);const c=COL[q.k];GLOW.c.set([c.r,c.g,c.b],i*3);
+  GLOW.a[i]=q.k==='vent'?Math.max(0,Math.min(1,(17.5-q.p.y)/6)):1;GLOW.s[i]=q.k==='src'?.32:.42;});
+ SMOKE.write(smoke,(m,i)=>{SMOKE.p.set([m.p.x,m.p.y,m.p.z],i*3);const g=.1+.22*m.a;SMOKE.c.set([g,g*.96,g*.94],i*3);SMOKE.a[i]=.75*Math.sin(Math.PI*Math.min(1,m.a*1.1));SMOKE.s[i]=m.s;});
+ const C1=[1,.93,.7],C2=[1,.52,.1],C3=[.42,.06,.01],mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+ FIRE.write(fire,(f,i)=>{const k=f.age/f.life;FIRE.p.set([f.p.x,f.p.y,f.p.z],i*3);FIRE.c.set(k<.3?mix(C1,C2,k/.3):mix(C2,C3,(k-.3)/.7),i*3);FIRE.a[i]=Math.min(1,k*8)*(1-k)*.85;FIRE.s[i]=f.sz*(1-.55*k);});
+ EMBER.write(embers,(e,i)=>{const k=e.age/e.life;EMBER.p.set([e.p.x,e.p.y,e.p.z],i*3);EMBER.c.set([1,.55+.3*Math.sin(t*20+e.ph)*.5,.12],i*3);EMBER.a[i]=(1-k);EMBER.s[i]=.13;});
+ const sc={gas:.7,cair:.85,superkritis:1}[S.o.phase];
+ STORE.write(stored,(s,i)=>{STORE.p.set([-1.5+s[0]*21,yR+s[1]*.24,FRONT+.22],i*3);STORE.c.set([.75*sc,.62*sc,1],i*3);STORE.a[i]=sc;STORE.s[i]=.3;});
+}
+
+/* ---------- SDD: kotak putus-putus + label ---------- */
+const REG={'SPEC-01':[[-19.8,0,-5],[-9.2,9.6,6.4],'top'],'SPEC-02':[[-7.5,0,Z-1.6],[-4.5,11.5,Z+1.6],'top'],'SPEC-04':[[-2.8,0,Z-1.4],[.9,2.2,Z+1.4],'bot'],
+ 'SPEC-05':[[4.3,0,Z-.8],[5.7,1.7,Z+.8],'top'],'SPEC-06':[[8.7,0,-2.8],[17.6,6.6,5.8],'top'],'SPEC-07':[[2,-14.2,FRONT-.2],[20,-.5,FRONT+.4],'bot']};
+const sdd=new THREE.Group();scene.add(sdd);const SB={};
+for(const [id,[a,b,pos]] of Object.entries(REG)){
+ const size=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]),c=V((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);
+ const ln=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x,size.y,size.z)),new THREE.LineDashedMaterial({color:0x22d3ee,dashSize:.35,gapSize:.25,transparent:true,opacity:.9}));
+ ln.position.copy(c);ln.computeLineDistances();sdd.add(ln);
+ const lb=L('pill',sdd);lb.position.set(id==='SPEC-07'?16.5:c.x,pos==='top'?b[1]+.5:(id==='SPEC-07'?-12.6:a[1]-.6),pos==='bot'?b[2]:c.z);SB[id]={ln,lb};
+}
+
+/* ---------- label nilai ---------- */
+function updateLabels(o,I,yR){
+ const f=A.fmt;
+ setT(lblSrc,'Sumber: '+A.SRC[S.src].name);
+ lblVent.position.set(-6,14.2,Z);setT(lblVent,'Lepas ke udara: '+f(o.ml)+' kg ('+A.pc(1-I.eta)+')');
+ lblCaught.position.set(-3.3,4.2,Z);setT(lblCaught,'Tertangkap: '+f(o.mt)+' kg');
+ lblCmp.position.set(-1,3,Z);setT(lblCmp,'Kompresor · E = '+f(o.kWh)+' kWh');
+ lblBet.position.set(11.2,5.2,1);setT(lblBet,'Ke beton: '+f(o.mb)+' kg CO₂ ≈ '+f(o.Vb)+' m³ beton');
+ lblRes.position.set(12,yR-1.15,FRONT+.3);setT(lblRes,'h = '+f(I.h)+' m · '+f(o.Ph/1e6)+' MPa · '+f(o.Th)+' K · '+o.phase);
+ lblRes.element.classList.toggle('bad',o.phase!=='superkritis');
+ const hv=isFinite(o.hmin)&&o.hmin<=S.dmax;hminLine.visible=lblHmin.visible=hv;
+ if(hv){const yh=yOf(o.hmin);hminLine.position.y=yh;lblHmin.position.set(-12,yh+.4,FRONT+.3);setT(lblHmin,'h_min = '+f(o.hmin)+' m (batas superkritis)');}
+ sdd.visible=S.sdd;for(const o2 of sdd.children)if(o2.isCSS2DObject)o2.visible=S.sdd;
+ if(S.sdd)for(const s of A.SPECS){const b=SB[s.id];if(!b)continue;let col='#22d3ee',txt;
+  if(S.step===0)txt=s.id+' · '+s.name;else if(S.step===1)txt='Plan · '+s.mod;else if(S.step===2)txt=s.task+' · '+s.name;else if(S.step===3)txt=s.fn;
+  else{const r=s.chk(o,I);col=A.stCol[r[0]];txt=s.id+' '+A.tagTxt(r);}
+  setT(b.lb,txt);b.lb.element.style.borderColor=col;b.lb.element.style.color=col;b.ln.material.color.set(col);}
+}
+
+/* ---------- loop ---------- */
+let lastSrc=null,lastGen=-1,last=performance.now(),tick=0;
+function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);lr.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const u=renderer.domElement.height/(2*Math.tan(THREE.MathUtils.degToRad(cam.fov)/2));for(const s of [GLOW,SMOKE,STORE,FIRE,EMBER])s.mat.uniforms.uScale.value=u;}
+const ro=new ResizeObserver(resize);ro.observe(view);resize();homeView();
+document.getElementById('bCam').onclick=homeView;
+function loop(now){
+ requestAnimationFrame(loop);
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ const o=S.o;if(!o)return;
+ if(S.src!==lastSrc||A.gen!==lastGen){clearSrc();SRCDEF[S.src].build();lastSrc=S.src;lastGen=A.gen;P=[];smoke=[];fire=[];embers=[];stored=[];nBlocks=0;acc={v:0,b:0};}
+ if(S.dmax!==rulerMax)buildRuler();
+ const yR=Math.min(-.9,yOf(S.in.h));
+ res.position.y=yR;casing.scale.y=-yR;
+ resMat.color.set({gas:0x8f84b0,cair:0x3b82f6,superkritis:0x7c3aed}[o.phase]);resMat.emissiveIntensity={gas:.15,cair:.4,superkritis:.8}[o.phase];
+ if(S.run)simulate(dt);
+ blocks.count=Math.floor(nBlocks);blocks.instanceMatrix.needsUpdate=true;
+ writePoints(yR);
+ if(tick++%5===0)updateLabels(o,S.in,yR);
+ ctl.update();renderer.render(scene,cam);lr.render(scene,cam);
+}
+requestAnimationFrame(loop);
+window.__scene3dReady=true;window.__view3d={cam,ctl};
+}
+</script>
+<script>setTimeout(()=>{if(!window.__scene3dReady){const m=document.getElementById('v3msg');if(m)m.textContent='Tampilan 3D gagal dimuat (perlu koneksi internet untuk pustaka three.js). Semua angka dan tabel di bawah tetap berfungsi.';}},12000);</script>
+<script>
+{
+ document.querySelectorAll('.scard button[data-src]').forEach(b=>b.onclick=()=>{const s=document.getElementById('sSrc');s.value=b.dataset.src;s.dispatchEvent(new Event('change'));document.getElementById('lab').scrollIntoView();});
+ const links=[...document.querySelectorAll('#navlinks a')];
+ const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){links.forEach(a=>a.classList.toggle('act',a.getAttribute('href')==='#'+e.target.id));}},{rootMargin:'-45% 0px -50% 0px'});
+ ['materi','lab','hasil','sdd','inkuiri'].forEach(id=>io.observe(document.getElementById(id)));
+}
+</script>
+</body>
+</html>
